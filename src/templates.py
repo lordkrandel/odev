@@ -1,17 +1,23 @@
-from repo import Repo
+from typing import NamedTuple
 
 
 main_repos = ('odoo', 'enterprise')
 
+
+class RepoInfo(NamedTuple):
+    remote_name: str
+    branch: str
+
+
 template_repos = {
-    'odoo':          Repo('origin', 'master'),
-    'enterprise':    Repo('origin', 'master'),
-    'documentation': Repo('origin', 'master'),
-    'runbot':        Repo('origin', '18.0'),
-    'upgrade':       Repo('origin', 'master'),
-    'upgrade-util':  Repo('origin', 'master'),
-    'iap-apps':      Repo('origin', '18.0'),
-    'tutorials':     Repo('origin', '19.0')
+    'odoo':          RepoInfo(remote_name='origin', branch='master'),
+    'enterprise':    RepoInfo(remote_name='origin', branch='master'),
+    'documentation': RepoInfo(remote_name='origin', branch='master'),
+    'runbot':        RepoInfo(remote_name='origin', branch='18.0'),
+    'upgrade':       RepoInfo(remote_name='origin', branch='master'),
+    'upgrade-util':  RepoInfo(remote_name='origin', branch='master'),
+    'iap-apps':      RepoInfo(remote_name='origin', branch='18.0'),
+    'tutorials':     RepoInfo(remote_name='origin', branch='19.0')
 }
 
 addons_path = {
@@ -31,8 +37,8 @@ origins = {
         'dev': 'git@github.com:odoo-dev/odoo',
     },
     'enterprise': {
-        'origin': 'git@github.com:odoo/enteprise',
-        'dev': 'git@github.com:odoo-dev/enteprise',
+        'origin': 'git@github.com:odoo/enterprise',
+        'dev': 'git@github.com:odoo-dev/enterprise',
     },
     'upgrade-util': {
         'origin': 'git@github.com:odoo/upgrade-util',
@@ -51,3 +57,5 @@ origins = {
 post_hook_template = """
 self = locals().get('self', object())
 """
+
+shell_file_name = 'comptash.py'

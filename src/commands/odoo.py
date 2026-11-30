@@ -1,5 +1,4 @@
 import ast
-import copy
 import itertools
 import re
 import sys
@@ -20,6 +19,7 @@ from commands.workspace import _switch
 from git import Git
 from odev import odev
 from odoo import Odoo
+from repo import Repo
 from runbot import Runbot
 from templates import addons_path, origins, main_repos, template_repos
 
@@ -164,7 +164,8 @@ def bundle(
 
     repos = {}
     for repo_name in set(main_repos) | set(repo_names):
-        repo = copy.copy(template_repos[repo_name])
+        remote_name, branch_name = template_repos[repo_name]
+        repo = Repo(origins[repo_name][remote_name], branch_name)
         repo_path = odev.paths.project / repo_name
 
         if repo_name in repo_names:

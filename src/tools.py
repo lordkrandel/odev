@@ -1,12 +1,15 @@
+# ruff: file-ignore [print]
+
 from pathlib import Path
 
 import paths
+from external import External
 from git import Git
 from odev import odev
 from pgsql import PgSql
 from project import Project, create_template
 from repo import Repo
-from templates import template_repos, main_repos, origins, post_hook_template
+from templates import template_repos, main_repos, origins, post_hook_template, shell_file_name
 from workspace import Workspace
 
 import consts
@@ -20,15 +23,17 @@ import sys
 yeslike = [1, "s", "y", "si", "yes", "true"]
 nolike = [0, "n", "no", "false"]
 
+
 def strtobool(value):
     lowered = (value or '').lower()
-    if lowered == '':
+    if lowered and lowered is not None:
         return 'default'
     if lowered in yeslike:
         return True
     if lowered in nolike:
         return False
     return None
+
 
 custom_style = questionary.Style.from_dict({
     "completion-menu": "bg:#222222",
@@ -61,6 +66,7 @@ def select_project(action, project_name=None):
             return []
     return odev.projects.get(project_name, [])
 
+
 def create_project(path, db_name=None):
     """
         Create a new project, path, and its 'master' workspace.
@@ -78,17 +84,19 @@ def create_project(path, db_name=None):
     if not master_path.is_dir():
         paths.ensure(master_path)
 
-    db_name = db_name or odev.projects.defaults["db_name"]
+    db_name = db_name or odev.project.db_name
     master_fullpath = master_path / "master.json"
     if not master_fullpath.exists():
-        with open(master_fullpath, "w", encoding="utf-8") as f:
-            f.write(create_template('master', db_name))
+        content = create_template('master', db_name, select_shell_file(project))
+        Path(master_fullpath).write_text(content, encoding="utf-8")
 
     return project
+
 
 def set_last_used(last_used, project=odev.project):
     odev.projects[odev.project.name].last_used = last_used
     odev.projects.save_json(odev.paths.projects)
+
 
 # Workspace handling ------------------------------------------
 
@@ -104,7 +112,11 @@ def _extract_version(branch_name):
         or re.match(r"(?P<name>saas-(?P<major>\d{1,2}).(?P<minor>\d))", branch_name)
         or re.match(r"(?P<name>master)", branch_name)
     )
-    return base.groupdict() if base else None
+    ret = base.groupdict() if base else None
+    if ret['name'] == 'master':
+        ret['major'] = '999'
+    return ret
+
 
 def get_venv_path(version):
     match int(version.get('major', 999)):
@@ -112,6 +124,7 @@ def get_venv_path(version):
             return ".venv313"
         case _:
             return ".venv310"
+
 
 def find_base(repo_name, branch):
     fallback = _extract_version(branch)['name']
@@ -122,6 +135,7 @@ def find_base(repo_name, branch):
     bundle_merge_base = Git.merge_base(arbitrary_path, 'master', f'{remote}/{branch}')
     return getattr(odev.merge_cache, repo_name, {}).get(bundle_merge_base, fallback)
 
+
 def workspace_prepare(
     workspace_name=None,
     db_name=None,
@@ -129,6 +143,8 @@ def workspace_prepare(
     repos=None,
     modules_csv=None,
     ask_modules=True,
+    shell_file=None,
+    extra_config=None,
 ):
     if not (workspace_name := (workspace_name or select_new_workspace())):
         return
@@ -140,6 +156,8 @@ def workspace_prepare(
 
     db_name = db_name or select_db_name()
     venv_path = venv_path or select_venv(odev.workspace)
+    shell_file = shell_file or select_shell_file()
+    extra_config = extra_config or odev.project.extra_config
 
     if not (repos := repos or select_repos_and_branches(odev.project, "checkout")):
         return
@@ -149,7 +167,15 @@ def workspace_prepare(
     else:
         modules = []
 
-    return Workspace(workspace_name, db_name, repos, modules, venv_path=venv_path)
+    return Workspace(
+        workspace_name,
+        db_name,
+        repos,
+        modules,
+        venv_path=venv_path,
+        shell_file=shell_file,
+        extra_config=extra_config,
+    )
 
 
 def workspace_install(workspace):
@@ -239,6 +265,7 @@ def select_remote(action, remote=None, context=None):
 def select_modules():
     return (input_text("What modules to use? (CSV)") or '').strip()
 
+
 # Branches ----------------------------------------------------
 
 def select_branch(project, repo_name, action, choices=None, remote=None):
@@ -264,8 +291,9 @@ def select_db_name():
         "use",
         PgSql.db_names(),
         questionary.autocomplete,
-        default=odev.projects.defaults['db_name'],
+        default=odev.project.db_name,
     )
+
 
 # Venv -----------------------------------------------------
 
@@ -275,6 +303,18 @@ def select_venv(workspace):
         select("venv", "select", venvs, questionary.autocomplete)
         or workspace.venv_path
     )
+
+
+# Shell file -----------------------------------------------
+def select_shell_file(project=None):
+    """ The project's default shell file, else the only one found, else ask """
+    project = project or odev.project
+    if project.shell_file:
+        return project.shell_file
+    found = [path for path in External.find(shell_file_name, project.path) if path]
+    if len(found) == 1:
+        return found[0]
+    return select("shell_file", "select", found, questionary.autocomplete)
 
 
 # Questionary helpers --------------------------------------
@@ -305,7 +345,7 @@ def select(
     ).ask()
     if result is None:
         sys.exit(1)
-    elif result == '' and default:
+    elif not result and result is not None and default:
         return default
     elif result and isinstance(result, str):
         result = result.strip()
@@ -315,6 +355,8 @@ def select(
 
 
 def confirm(action):
-    return questionary.confirm(f"Are you sure you want to {action}?",
-                               style=custom_style,
-                               qmark=consts.QMARK).ask()
+    return questionary.confirm(
+        f"Are you sure you want to {action}?",
+        style=custom_style,
+        qmark=consts.QMARK,
+    ).ask()

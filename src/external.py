@@ -2,6 +2,7 @@
 
 import invoke
 import shutil
+from pathlib import Path
 
 
 class External:
@@ -20,3 +21,10 @@ class External:
     def which(cls, name):
         """Check whether `name` is on PATH and marked as executable."""
         return bool(shutil.which(name))
+
+    @classmethod
+    def find(cls, pattern, path=None, maxdepth=3):
+        """ Find files with certain pattern under path """
+        path = Path(path).expanduser().absolute().resolve() or Path.home()
+        result = cls.run(f'find "{path}" -maxdepth {maxdepth} -iname "{pattern}"', hide=True, echo=False)
+        return [x.rstrip() for x in result.stdout.split('\n')]

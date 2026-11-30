@@ -16,6 +16,7 @@ class Workspace(JsonMixin):
         post_hook_script=None,
         venv_path=None,
         rc_file=None,
+        shell_file=None,
         extra_config=None,
     ):
         self.name = name
@@ -27,6 +28,7 @@ class Workspace(JsonMixin):
         self.venv_path = venv_path or '.venv'
         self.rc_file = rc_file or '.odoorc'
         self.extra_config = extra_config or {}
+        self.shell_file = shell_file
         self.path = None
 
     @property
@@ -65,6 +67,7 @@ class Workspace(JsonMixin):
             data.get('post_hook_script', ''),
             data.get('venv_path', ''),
             data.get('rc_file', ''),
+            data.get('shell_file', ''),
             data.get('extra_config', ''),
         )
 
