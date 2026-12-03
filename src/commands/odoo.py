@@ -51,21 +51,29 @@ def start(
 @odev.odoo.command()
 def shell(
     interface: str | None = Argument("ipython", help="Type of shell interface (ipython|ptpython|bpython)"),
-    script: str | None = Option(None, help="Startup Python script to initialize the Shell"),
+    shell_file: str | None = Option(None, help="Startup Python shell_file to initialize the Shell"),
     workspace_name: str | None = WorkspaceNameArgument()
 ):
     """
         Starts Odoo as an interactive shell.
     """
     interface = f'--shell-interface={interface} ' if interface else ''
-    script = f'--shell-file={script} ' if script else ''
+    version = tools._extract_version(odev.workspace.repos['odoo'].branch)
+    shell_file = shell_file or odev.workspace.shell_file
+    if int(version['major']) < 19:
+        env_vars = f"PYTHONSTARTUP={shell_file}"
+        shell_file = ""
+    else:
+        env_vars = ""
+        shell_file = f'--shell-file={shell_file} ' if shell_file else ''
     Odoo.start(
         project=odev.project,
         workspace=odev.workspace,
         modules=[],
-        options=interface + script,
+        options=interface + shell_file,
         mode='shell',
         pty=True,
+        env_vars=env_vars,
     )
 
 
