@@ -56,7 +56,8 @@ class Git(External):
     def add_remote(cls, name, url, path):
         context = invoke.Context()
         with context.cd(path):
-            return context.run(f'git remote add {name} {url}')
+            context.run(f'git remote add {name} {url}', warn=True)
+            context.run(f'git config remote.{name}.fetch "+refs/heads/*:refs/remotes/{name}/*"')
 
     @classmethod
     def status(cls, path, extended=False, name=False):

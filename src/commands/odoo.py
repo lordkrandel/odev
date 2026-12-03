@@ -10,18 +10,20 @@ from pathlib import Path
 from typer import Argument, Context, Option
 
 import commands.db as db
+import paths
 import pl
 import tools
 from consts import APPNAME
 from commands import git
 from commands.common import WorkspaceNameArgument, set_target
 from commands.workspace import _switch
+from env import Environment
 from git import Git
 from odev import odev
 from odoo import Odoo
 from repo import Repo
 from runbot import Runbot
-from templates import addons_path, origins, main_repos, template_repos
+from templates import addons_path, origins, main_repos, template_repos, post_hook_template
 
 
 @odev.odoo.command(name="start")
@@ -434,67 +436,52 @@ def init(
 @odev.odoo.command()
 def setup(db_name: str | None = Argument(None, help="Odoo database name")):
     """
-        BROKEN -- Sets up the main folder, with repos and venv.
+        Setup a workspace's working folder
     """
-    raise NotImplementedError()
-    #     project_path = Path().absolute()
-    #     if not odev.project:
-    #         odev.project = project_create(project_path, db_name)
-    #         odev.setup_current_project()
-    #         odev.setup_variable_paths()
-    #         odev.workspaces = sorted([x.name for x in odev.paths.workspaces.iterdir()])
-    #     else:
-    #         odev.project.db_name = db_name
-    #     odev.projects[odev.project.name] = odev.project
-    #     odev.projects.save()
-    # 
-    #     paths.ensure(odev.paths.workspaces)
-    #     have_dev_origin = [k for k, v in origins.items() if 'dev' in v]
-    # 
-    #     # Clone the base repos and set the 'dev' remote
-    #     for repo_name, repo in tools.select_repositories("setup", None, checked=main_repos).items():
-    #         path = odev.paths.repo(repo_name)
-    # 
-    #         clone_path = path
-    # 
-    #         if not clone_path.exists():
-    #             print(f"creating path {clone_path}...")
-    #             paths.ensure(clone_path)
-    # 
-    #         if not list(clone_path.glob("*")):
-    #             print(f"cloning {repo_name} in {clone_path}...")
-    #             origin_url = f'git@github.com:odoo/{repo_name}.git'
-    #             Git.clone(origin_url, template_repos[repo_name].branch, clone_path)
-    #             if repo in have_dev_origin:
-    #                 dev_url = f'git@github.com:odoo/{repo_name}-dev.git'
-    #                 Git.add_remote('dev', dev_url, clone_path)
-    # 
-    #         setup_requisites(odev.paths.relative('.venv'),
-    #                          added_csv='ipython,pylint',
-    #                          reqs_file_csv=f"{repo_name}/requirements.txt")
-    # 
-    #     workspace_name = 'master'
-    #     workspace_file = odev.paths.workspace_file(workspace_name)
-    #     workspace_path = odev.paths.workspace(workspace_name)
-    # 
-    #     # Create the master workspace
-    #     if not workspace_file.exists():
-    #         print(f"Creating workspace {workspace_file}...")
-    #         repos = {k: v for k, v in template_repos.items() if k in main_repos}
-    #         new_workspace = Workspace(workspace_name, db_name, repos, ['base'])
-    #         paths.ensure(workspace_path)
-    #         new_workspace.save_json(workspace_file)
-    #     else:
-    #         print(f"{workspace_file} workspace already exists...")
-    # 
-    #     # Create the post_hook script
-    #     post_hook_path = workspace_path / "post_hook.py"
-    #     if not post_hook_path.exists():
-    #         print(f"Creating {post_hook_path} post_hook script...")
-    #         with Path.open(post_hook_path, "w", encoding="utf-8") as post_hook_file:
-    #             post_hook_file.write(post_hook_template)
-    #     else:
-    #         print(f"{post_hook_path} already exists...")
+    additional_python_requirements = ['ipython', 'pylint']
+
+    project_path = Path().absolute()
+    if not odev.project:
+        odev.project = tools.create_project(project_path, db_name)
+        odev.setup_current_project()
+        odev.setup_variable_paths()
+        odev.workspaces = sorted([x.name for x in odev.paths.workspaces.iterdir()])
+    else:
+        odev.project.db_name = db_name
+    odev.projects[odev.project.name] = odev.project
+    odev.projects.save()
+
+    paths.ensure(odev.paths.workspaces)
+
+    # Clone the base repos and set the 'dev' remote
+    for repo_name, repo in tools.select_repositories("setup", None, checked=main_repos).items():
+
+        clone_path = odev.paths.repo(repo_name)
+        if not clone_path.exists():
+            print(f"creating path {clone_path}...")
+            paths.ensure(clone_path)
+
+            if not list(clone_path.glob("*")):
+                print(f"cloning {repo_name} in {clone_path}...")
+                origin_url = origins[repo_name]['origin']
+                Git.clone(origin_url, template_repos[repo_name].branch, clone_path)
+                if dev_url := origins[repo_name].get('dev'):
+                    print(f"adding dev remote to {repo_name} ...")
+                    Git.add_remote('dev', dev_url, clone_path)
+                    setup_requisites(
+                        odev.paths.relative('.venv'),
+                        added_csv=",".join(additional_python_requirements),
+                        reqs_file_csv=f"{repo_name}/requirements.txt",
+                    )
+
+                # Create the post_hook script
+                workspace_path = odev.paths.workspace('master')
+                post_hook_path = workspace_path / "post_hook.py"
+                if not post_hook_path.exists():
+                    print(f"Creating {post_hook_path} post_hook script...")
+                    Path(post_hook_path).write_text(post_hook_template, encoding="utf-8")
+                else:
+                    print(f"{post_hook_path} already exists...")
 
 
 @odev.odoo.command()
@@ -504,28 +491,28 @@ def setup_requisites(
     reqs_file_csv: str | None = Argument(help="CSV of the requirements modules files", default=None)
 ):
     """
-        BROKEN -- Setup a Python virtual environment for the project.
+        Setup a Python virtual environment for the project.
     """
-    raise NotImplementedError()
-    #     venv_path = Path(path)
-    #     exists = venv_path.exists()
-    #     paths.ensure(venv_path)
-    #     added = [x for x in (added_csv or '').split(',') if x.strip()]
-    #     reqs_files = (reqs_file_csv or '').split(",")
-    # 
-    #     env = Environment(venv_path)
-    #     if not exists:
-    #         env.create()
-    # 
-    #     with env:
-    #         print("installing pip...")
-    #         env.context.run("pip install --upgrade pip")
-    #         for reqs_file in reqs_files:
-    #             if reqs_file and Path(reqs_file).exists():
-    #                 print(f"installing {reqs_file}")
-    #                 env.context.run(f"pip install -r {reqs_file}")
-    #         for module in added:
-    #             env.context.run(f"pip install --upgrade {module}")
+    venv_path = Path(path)
+    exists = venv_path.exists()
+    paths.ensure(venv_path)
+    added = [x for x in (added_csv or '').split(',') if x.strip()]
+    reqs_files = (reqs_file_csv or '').split(",")
+
+    env = Environment(venv_path)
+    if not exists:
+        env.create()
+
+    with env:
+        python = venv_path / "bin" / "python"
+        print("installing pip...")
+        env.context.run(f'"{python}" -m pip install --upgrade pip')
+        for reqs_file in reqs_files:
+            if reqs_file and Path(reqs_file).exists():
+                print(f"installing {reqs_file}")
+                env.context.run(f'"{python}" -m pip install -r "{reqs_file}"')
+        for module in added:
+            env.context.run(f'"{python}" -m pip install --upgrade "{module}"')
 
 
 @odev.odoo.command()
