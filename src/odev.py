@@ -71,4 +71,4 @@ class Odev(typer.Typer):
         self.paths.hook_file = lambda name: self.paths.workspace(name) / "post_hook.py"
 
 
-odev = Odev(rich_markup_mode=False)
+odev = Odev()

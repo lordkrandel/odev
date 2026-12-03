@@ -124,8 +124,5 @@ def project_create(
     else:
         project_path = Path().absolute()
 
-    if odev.projects:
-        db_name = db_name or odev.projects.defaults['db_name']
-
     print(f"Creating project in folder {project_path}")
     return tools.create_project(project_path, db_name)

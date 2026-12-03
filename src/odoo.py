@@ -105,6 +105,7 @@ class Odoo(External):
             "addons_path": ",".join(str(project_path / x) for x in (workspace.addons_path or [])),
             "upgrade_path": ",".join(str(project_path / x) for x in (workspace.upgrade_path or [])),
             "db_name": workspace.db_name or 'odoo',
+            "http_interface": "0.0.0.0",
             **workspace.extra_config,
         }
 
