@@ -26,3 +26,15 @@ class Runbot(External):
     @classmethod
     def get_branches(cls, name):
         return {branch['repo'] for branch in cls.bundle_info(name)['branches']}
+
+    @classmethod
+    def get_pulls(cls, name):
+        """
+            Map each repo to its PR number, for the bundle branches that are PRs.
+            Runbot names a PR branch by its number.
+        """
+        return {
+            branch['repo']: branch['name']
+            for branch in cls.bundle_info(name)['branches']
+            if branch['name'].isdigit()
+        }

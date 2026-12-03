@@ -154,14 +154,22 @@ def bundle(
     """
         Creates a workspace from a Bundle on Runbot.
         If `load` is specified, it also loads generated workspace.
+        Partner bundles (owner:branch) get their PRs from origin, read-only.
     """
     if not odev.project:
         sys.exit(f"{APPNAME}: current folder holds no projects.")
     if not git.status(extended=False) and git.reset():
         return
 
-    bundle_name = tools.cleanup_colon(bundle_name)
-    if not (repo_names := get_branches(bundle_name)):
+    owner, _, bundle_name = bundle_name.rpartition(':')
+    partner = owner not in ('', 'odoo', 'odoo-dev')
+    if partner:
+        pulls = Runbot.get_pulls(f"{owner}:{bundle_name}")
+        repo_names = set(pulls)
+    else:
+        pulls = {}
+        repo_names = get_branches(bundle_name)
+    if not repo_names:
         sys.exit(f"Bundle {bundle_name} not found")
 
     version = tools._extract_version(bundle_name)
@@ -169,7 +177,8 @@ def bundle(
 
     base_branch = version['name']
     have_dev_origin = [k for k, v in origins.items() if 'dev' in v]
-    if arbitrary_repo := next(iter(list(set(have_dev_origin) & repo_names)), None):
+    arbitrary_repo = next(iter(list(set(have_dev_origin) & repo_names)), None)
+    if arbitrary_repo and not partner:
         base_branch = tools.find_base(arbitrary_repo, branch=bundle_name)
 
     repos = {}
@@ -178,7 +187,10 @@ def bundle(
         repo = Repo(origins[repo_name][remote_name], branch_name)
         repo_path = odev.paths.project / repo_name
 
-        if repo_name in repo_names:
+        if repo_name in pulls:
+            repo.branch = f"pull/{pulls[repo_name]}/head"
+            repo.remote = 'origin'
+        elif repo_name in repo_names:
             repo.branch = bundle_name
             repo.remote = 'dev' if repo_name in have_dev_origin else 'origin'
         else:
@@ -207,11 +219,20 @@ def bundle(
     else:
         modules = workspace.modules
 
+    pull_repos = {name: repo for name, repo in repos.items() if name in pulls}
+    branch_repos = {name: repo for name, repo in repos.items() if name not in pulls}
     pl.run(
         "git -C {path} fetch --progress origin " + base_branch,
         "git -C {path} fetch --progress {remote} {branch}",
-        repos=repos,
+        repos=branch_repos,
     )
+    if pull_repos:
+        # A PR ref has no remote-tracking branch: name one, so --track works
+        pl.run(
+            "git -C {path} fetch --progress origin " + base_branch,
+            "git -C {path} fetch --progress {remote} +{branch}:refs/remotes/{remote}/{branch}",
+            repos=pull_repos,
+        )
     pl.run(
         "git -C {path} checkout -B {branch} --track {remote}/{branch}",
         repos=repos,
