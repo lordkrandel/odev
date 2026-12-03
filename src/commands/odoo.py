@@ -1,3 +1,5 @@
+# ruff: file-ignore [print]
+
 import ast
 import itertools
 import re
@@ -194,7 +196,7 @@ def bundle(
             repo.branch = bundle_name
             repo.remote = 'dev' if repo_name in have_dev_origin else 'origin'
         else:
-            if repo_name in have_dev_origin: 
+            if repo_name in have_dev_origin:
                 repo.branch = base_branch
             elif repo_name.lower() == 'iap-apps':
                 repo.branch = template_repos['iap-apps'].branch

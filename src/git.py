@@ -1,4 +1,4 @@
-# ruff: noqa: T201
+# ruff: file-ignore [print, collections-named-tuple]
 
 import asyncio
 import invoke
@@ -6,7 +6,7 @@ from collections import namedtuple
 from external import External
 import re
 
-AsyncProc = namedtuple('AsyncProc', ['returncode', 'stdout', 'stderr'])  # noqa: PYI024
+AsyncProc = namedtuple('AsyncProc', ['returncode', 'stdout', 'stderr'])
 
 
 class Git(External):

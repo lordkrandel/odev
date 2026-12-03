@@ -1,3 +1,5 @@
+# ruff: file-ignore [print]
+
 from pathlib import Path
 from paths import ensure
 from external import External

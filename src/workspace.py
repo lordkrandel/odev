@@ -77,5 +77,4 @@ class Workspace(JsonMixin):
     def set_current(self, project_path):
         """ Set the workspace as current """
         fullpath = Path(project_path) / 'last_used_workspace'
-        with open(fullpath, "w", encoding="utf-8") as f:
-            return f.write(self.name)
+        Path(fullpath).write_text(self.name, encoding="utf-8")
