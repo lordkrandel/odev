@@ -1,7 +1,12 @@
 # ruff: noqa: T201
 
-import invoke
+import os
+import signal
+import subprocess
+from contextlib import suppress
 from tempfile import NamedTemporaryFile
+
+import invoke
 
 from external import External
 from pathlib import Path
@@ -124,7 +129,14 @@ class Odoo(External):
                     f' {do_autoinstall_str}'
                 )
                 print(command)
-                context.run(command, pty=pty, in_stream=in_stream)
+                proc = subprocess.Popen(command, shell=True, start_new_session=True)
+                try:
+                    return proc.wait()
+                except KeyboardInterrupt:
+                    print(" - KeyboardInterrupt", flush=True)
+                    with suppress(ProcessLookupError):
+                        os.killpg(proc.pid, signal.SIGKILL)
+                    proc.wait()
 
     @classmethod
     def start_tests(cls, project, workspace, modules=None, tags=None):
